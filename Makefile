@@ -1,38 +1,63 @@
-# --- Configuración del Proyecto ---
+# --- Configuracion del Proyecto ---
 ayuda: ## Muestra esta lista de comandos disponibles
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
 
 # --- Ciclo de vida de Contenedores ---
+inicio: ## Levanta los contenedores en segundo plano
+	docker compose up -d
 
-# --- Diagnóstico y Mantenimiento ---
+apagar: ## Detiene los contenedores
+	docker compose down
 
-estado: ## Muestra el estado actual y los últimos 20 logs
+reinicio: ## Reinicia los contenedores
+	docker compose restart
+
+# --- Diagnostico y Mantenimiento ---
+logs: ## Muestra los logs en tiempo real para diagnosticar
+	docker compose logs -f
+
+estado: ## Muestra el estado actual y los ultimos 20 logs
+	docker ps
 	docker compose logs --tail=20
 
-shell-php: ## Accede a la terminal del contenedor PHP
+shell-php: ## Accede a la terminal del contendor PHP
 	docker compose exec php bash
 
 shell-db: ## Accede a la terminal de MySQL
 	docker compose exec db mysql -u root -prootpassword laboratorio_db
 
-# --- Limpieza total ---
-clean: ## Elimina contenedores y VOLÚMENES (borra toda la data)
+construir: ## Construye la data de un contenedor
+	docker compose build --no-cache
+
+stop: ## Apaga los servicios
+	docker compose stop
+
+# --- Limpieza Total ---
+clean: ## Elimina contenedores y Volumenes (borra todos los datos)
 	docker compose down -v
 
-# --- Automatización ---
+# --- Automatizacion ---
+mantenimiento: ## Ejecuta una reconstruccion total del sistema
+	docker compose down
+	docker compose down -v
+	docker compose up -d
 
 servicios: ## Lista los servicios definidos
 	@docker compose ps --services
 
-instalar-libs: ## Instala librerías
+instalar-libs: ## Instala librerias
 	@docker compose up -d --wait php-app
 	@docker compose exec php-app composer install --no-dev --optimize-autoloader
 
-seguridad: ## Audita seguridad
+seguridad: ## Auditoria seguridad
 	@docker compose up -d --wait php-app
 	@docker compose exec php-app composer audit
 
-# --- Backups ----
+# Colocamos lo siguiente Salud
+salud: ## Verifica el estado de los contenedores
+	@docker compose ps
+
+# --- Backups ---
 backup: ## Crea un respaldo de la base de datos
 	@echo "Generando backup de $(DB_NAME)..."
 	@docker compose exec -T db sh -c 'mysqldump -u root -p"$$MYSQL_ROOT_PASSWORD" "$$MYSQL_DATABASE"' > ./backups/backup_$(shell date +%Y%m%d_%H%M%S).sql
@@ -50,13 +75,11 @@ restaurar: ## Restaura un backup. Uso: make restaurar ARCHIVO=nombre_del_backup.
 		echo "Restauración completada."; \
 	fi
 
-# --- Test ---
 test: ## Ejecuta el análisis estático de código
 	@echo "--- Iniciando Auditoría de Código (PHPStan) ---"
 	@docker compose exec -T php-app php vendor/bin/phpstan analyse src --level=5
 	@echo "--- Auditoría Finalizada ---"
 
-# --- Docs ---
 .PHONY: docs
 
 docs: ## Genera la documentación técnica profesional
@@ -65,10 +88,11 @@ docs: ## Genera la documentación técnica profesional
 	@docker compose exec -T php-app ./vendor/bin/phpdoc run --directory=/var/www/html/src --target=/var/www/html/docs/api --force
 	@echo "¡Éxito! Documentación lista en: docs/api/index.html"
 
-# --- Seeds ---
+
 seed: ## Inserta datos de prueba en la base de datos
 	@echo "Sembrando base de datos..."
 	@docker compose exec -T php-app php seed.php
 	@echo "¡Listo! Base de datos inicializada."
 
-# --- Salud ---
+# si llega a dar error - make apagar, make clean y make inicio 
+

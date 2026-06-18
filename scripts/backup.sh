@@ -24,4 +24,3 @@ docker compose exec -T db mysqldump -u$DB_USER -p$DB_PASS $DB_NAME > "$FILENAME"
 find "$BACKUP_DIR" -type f -name "*.sql" -mtime +7 -delete
 
 echo "Backup finalizado: $FILENAME"
-
